@@ -726,6 +726,14 @@ STRINGS = {
     # 1.3.3: a sign-in Premiumize no longer accepts
     "status_pm_refused": (30127, "Sign-in no longer accepted"),
     "pm_sign_in_retry": (30128, "Sign in to Premiumize again"),
+    # 2.0.1: how many saved searches the Search menu lists
+    "set_searches_shown": (30129, "Searches to show"),
+    "count_10": (30133, "10"),
+    "count_20": (30134, "20"),
+    "count_50": (30135, "50"),
+    "count_100": (30136, "100"),
+    "count_all": (30137, "All"),
+    "help_general_searches_shown": (30138, "How many of your saved searches the Search menu lists, newest first. Every search is kept until you remove it, whatever you choose here."),
     # 1.0.10: Trakt's "Drop show"
     "drop_show": (30982, "Drop show (stopped watching)"),
     "done_drop_show": (30983, "Dropped on Trakt"),

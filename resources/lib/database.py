@@ -214,6 +214,10 @@ class Store:
             )
 
     def searches(self, kind, limit=20):
+        """Your searches of this kind, newest first: the newest limit of them, or all with limit None.
+        Every search is kept until removed; the limit only decides how many are listed."""
+        if limit is None:
+            limit = -1                       # SQLite: no limit
         with self._lock:
             rows = self._db.execute(
                 "SELECT query FROM search_history WHERE kind = ? ORDER BY searched DESC LIMIT ?", (kind, limit)

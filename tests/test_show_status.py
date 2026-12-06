@@ -98,3 +98,24 @@ def test_remove_one_search(world):
     assert label == "Remove from search history" and "remove_search" in command
     call("?action=remove_search&query=second")
     assert context.App().store.searches("all") == ["third", "first"]
+
+
+def test_searches_to_show(world):
+    from resources.lib import context
+    app = context.App()
+    for n in range(60):
+        app.store.add_search("all", f"query {n:02d}")
+    import os
+    import xml.etree.ElementTree as ET
+    from conftest import ROOT
+    setting = ET.parse(os.path.join(ROOT, "resources", "settings.xml")).find(".//setting[@id='general.searches_shown']")
+    assert setting.find("default").text == "1"                          # 20, as before 2.0.1
+    FakeAddon.settings["general.searches_shown"] = 1
+    call("?action=search_menu")
+    searches = [li.getLabel() for _, li, _ in Directory.items][1:-1]      # between New search and Clear
+    assert len(searches) == 20 and searches[0] == "query 59"            # the default: 20, newest first
+    for index, count in ((0, 10), (2, 50), (3, 60), (4, 60)):            # 10, 50, 100 (only 60 kept), All
+        FakeAddon.settings["general.searches_shown"] = index
+        call("?action=search_menu")
+        assert len(Directory.items) - 2 == count
+    assert len(context.App().store.searches("all", None)) == 60         # everything is still kept

@@ -14,11 +14,19 @@ GROUPS = [("movie", "group_films"), ("tv", "group_tv"), ("person", "group_people
 PER_PAGE = 20
 
 
+SHOWN = (10, 20, 50, 100, None)       # the choices for Searches to show, in order; None is All
+
+
+def searches_shown():
+    index = kodi.setting_int("general.searches_shown")
+    return SHOWN[index] if 0 <= index < len(SHOWN) else 20
+
+
 def search_menu(plugin, app):
     # "New search" is an action, not a folder: it asks for the words, then opens a results folder
     # whose address includes them, so Kodi never reuses an old result list or re-asks on Back.
     items = [(plugin.url(action="new_search"), listing.folder_item(options.highlight(kodi.text("new_search")), kodi.ICON, kodi.FANART), False)]
-    for query in app.store.searches(HISTORY):
+    for query in app.store.searches(HISTORY, searches_shown()):
         item = listing.folder_item(query, kodi.ICON, kodi.FANART)
         listing.add_to_menu(item, [(kodi.text("remove_search"),
                                     f"RunPlugin({plugin.url(action='remove_search', query=query)})")])

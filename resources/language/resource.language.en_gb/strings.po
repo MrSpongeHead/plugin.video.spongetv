@@ -487,6 +487,10 @@ msgctxt "#30128"
 msgid "Sign in to Premiumize again"
 msgstr ""
 
+msgctxt "#30129"
+msgid "Searches to show"
+msgstr ""
+
 msgctxt "#30130"
 msgid "TMDB API key"
 msgstr ""
@@ -497,6 +501,30 @@ msgstr ""
 
 msgctxt "#30132"
 msgid "OMDb API key (optional)"
+msgstr ""
+
+msgctxt "#30133"
+msgid "10"
+msgstr ""
+
+msgctxt "#30134"
+msgid "20"
+msgstr ""
+
+msgctxt "#30135"
+msgid "50"
+msgstr ""
+
+msgctxt "#30136"
+msgid "100"
+msgstr ""
+
+msgctxt "#30137"
+msgid "All"
+msgstr ""
+
+msgctxt "#30138"
+msgid "How many of your saved searches the Search menu lists, newest first. Every search is kept until you remove it, whatever you choose here."
 msgstr ""
 
 msgctxt "#30140"

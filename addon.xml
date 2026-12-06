@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.spongetv" name="SpongeTV" version="2.0.0" provider-name="MrSpongeHead">
+<addon id="plugin.video.spongetv" name="SpongeTV" version="2.0.1" provider-name="MrSpongeHead">
     <requires>
         <import addon="xbmc.python" version="3.0.1"/>
         <import addon="script.module.requests" version="2.27.0"/>
@@ -17,7 +17,8 @@
         <license>GPL-3.0-or-later</license>
         <source>https://github.com/MrSpongeHead/plugin.video.spongetv</source>
         <reuselanguageinvoker>false</reuselanguageinvoker>
-        <news>2.0.0: Release 2, the Premiumize extras.
+        <news>2.0.1: New setting in General: Searches to show (10, 20, 50, 100 or All; 20 unless changed) sets how many saved searches the Search menu lists, newest first. Every search is still kept until you remove it.
+2.0.0: Release 2, the Premiumize extras.
 - Tools, Premiumize: your account (days left, fair use), Transfers (progress, retry, delete, clear finished) and My Premiumize cloud (browse, play, delete, space used).
 - Caching assistant: a torrent Premiumize hasn&apos;t cached can be downloaded and waited for, or downloaded in the background with a notice when it&apos;s ready. When nothing is ready, SpongeTV offers the best one. Downloads go into a SpongeTV folder in your cloud.
 - Tidy-up (off by default): once a day, or with Tidy up now, deletes downloads older than 7 to 90 days from the SpongeTV folder only.

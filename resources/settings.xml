@@ -75,6 +75,20 @@
                     <default>true</default>
                     <control type="toggle"/>
                 </setting>
+                <setting id="general.searches_shown" help="30138" type="integer" label="30129">
+                    <level>0</level>
+                    <default>1</default>
+                    <constraints>
+                        <options>
+                            <option label="30133">0</option>
+                            <option label="30134">1</option>
+                            <option label="30135">2</option>
+                            <option label="30136">3</option>
+                            <option label="30137">4</option>
+                        </options>
+                    </constraints>
+                    <control type="list" format="string"/>
+                </setting>
             </group>
             <group id="hide" label="30300">
                 <setting id="hide.movie_lists.unreleased" help="30867" type="boolean" label="30317">

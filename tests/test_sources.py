@@ -20,7 +20,7 @@ from resources.lib.sources import (EarlyStop, Search, episode_request, movie_req
 from test_menus import FakeTmdb, call  # noqa: F401  (fixtures below reuse the fake TMDB)
 
 TEST_PACKAGE = os.path.join(ROOT, "resources", "test_provider", "SpongeTVTest")
-TEMPLATE = "/mnt/user-data/attachments/897bceda-c72b-50ef-8ed7-c6d955fa3203/65a58153-MrSpongeHeadScrapers-1.0.0-demo.zip"
+TEMPLATE = os.environ.get("SPONGETV_TEMPLATE", "/mnt/user-data/uploads/efd0c1de-MrSpongeHeadScrapers-1.0.0-demo.zip")
 
 
 @pytest.fixture

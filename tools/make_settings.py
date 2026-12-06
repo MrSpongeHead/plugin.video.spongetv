@@ -121,7 +121,9 @@ def render():
                     + boolean("display.status_line", "set_status_line", True)
                     + choice("display.highlight", "set_highlight",
                              ["colour_amber", "colour_teal", "colour_mint", "colour_blue", "colour_white", "colour_none"], 0)
-                    + boolean("general.notification_sound", "set_notification_sound", True))
+                    + boolean("general.notification_sound", "set_notification_sound", True)
+                    + choice("general.searches_shown", "set_searches_shown",
+                             ["count_10", "count_20", "count_50", "count_100", "count_all"], 1))
     general += group("hide", "grp_hide",
                      boolean("hide.movie_lists.unreleased", "set_hide_movie_lists", False)
                      + boolean("hide.tv_lists.unaired", "set_hide_tv_lists", False)
