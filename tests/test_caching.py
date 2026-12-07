@@ -216,7 +216,7 @@ class Chooser:
 
 
 def _found():
-    return ({}, "Film (2024)", {}, "", "", [SOURCE], lambda: None)
+    return ({}, "Film (2024)", {}, "", "", [SOURCE])
 
 
 def test_source_select_offers_the_assistant(pm, monkeypatch):
@@ -260,7 +260,7 @@ def test_nothing_ready_offers_the_best_uncached_torrent(pm, monkeypatch):
     monkeypatch.setattr(playback.windows, "Chooser", Chooser)
     monkeypatch.setattr(playback.windows, "choose_source", lambda chooser: None)
     target = type("T", (), {"media": "movie"})()
-    found = ({}, "Film (2024)", {}, "", "", [worse, better, cam], lambda: None)
+    found = ({}, "Film (2024)", {}, "", "", [worse, better, cam])
     FakeDialog.script = [caching.BACKGROUND]
     assert playback.pick_and_resolve(context.App(), target, found) == (None, None)
     assert [d["release"] for d in context.App().store.downloads()] == ["Film.2024.1080p"]

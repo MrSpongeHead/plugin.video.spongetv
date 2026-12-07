@@ -461,7 +461,7 @@ def test_picking_a_source_premiumize_hasnt_cached(premiumize, monkeypatch):
     monkeypatch.setattr(playback, "mode_for", lambda media: playback.SOURCE_SELECT)
     monkeypatch.setattr(playback, "resolve_link", lambda app, target, source: f"https://dl/{source['hash']}")
     FakeDialog.shown.clear()
-    source, link = playback.pick_and_resolve(app, target, (None, "Film", "", "", "", sources, None))
+    source, link = playback.pick_and_resolve(app, target, (None, "Film", "", "", "", sources))
     assert link == "https://dl/b"
     assert [m for kind, m in FakeDialog.shown if kind == "notification"] == [
         "Not cached on Premiumize, and none below it is ready. Choose another.",

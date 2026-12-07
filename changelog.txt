@@ -1,5 +1,8 @@
 SpongeTV changes, newest first.
 
+2.2.0
+  Behind the scenes: the code that finds sources and the code that turns Trakt data into your lists are split into smaller parts, with new tests. Nothing should look or work differently. Also removed an unused "clear these results" action that every search set up (Tools' Clear source results is unchanged).
+
 2.1.1
   When Smart Play has nothing ready for the next episode, it opens the search and Source Select. Choosing Search again there now searches again, as it does when you press play (it used to stop). If Premiumize refuses at that point, SpongeTV now says how to fix it instead of stopping without a word. (2.1.0 had no build: Release 3's first stage added tests only.)
 

@@ -297,7 +297,7 @@ class Chooser:
         self.title, self.meta, self.poster, self.fanart = title, meta, poster, fanart
         self.filter_rules = filter_rules     # callable -> (label, rules)
         self.sort_rules = sort_rules         # callable -> [(rule, on)]
-        self.actions = actions               # {"filter": f(), "sort": f(), "clear": f()}
+        self.actions = actions               # {"filter": f(), "sort": f()}: True if anything changed
 
     def visible(self):
         _, rules = self.filter_rules()

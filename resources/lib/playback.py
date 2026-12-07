@@ -188,7 +188,7 @@ def debrid_name(app):
 
 def pick_and_resolve(app, target, found):
     """Auto Play or Source Select, then resolve with fall-through. Returns (source, link) or (None, None)."""
-    request, title, meta, poster, fanart, results, clear = found
+    request, title, meta, poster, fanart, results = found
     ordered = ranking.sort_sources(ranking.apply_filter(results, choose.filter_rules()[1], target.media),
                                    ranking.load_rules(app.store))
     attempts = max(1, kodi.setting_int("play.attempts") or 3)
@@ -227,8 +227,7 @@ def pick_and_resolve(app, target, found):
         kodi.notify(kodi.text("auto_play_failed"))
     chooser = windows.Chooser(results, target.media, title, meta, poster, fanart, choose.filter_rules,
                               lambda: ranking.load_rules(app.store),
-                              {"filter": choose.pick_filter, "sort": lambda: choose.edit_sort_rules(app.store),
-                               "clear": clear})
+                              {"filter": choose.pick_filter, "sort": lambda: choose.edit_sort_rules(app.store)})
     while True:
         picked = windows.choose_source(chooser)
         if picked == windows.SEARCH_AGAIN:

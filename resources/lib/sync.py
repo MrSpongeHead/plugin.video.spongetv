@@ -61,52 +61,72 @@ def _old(when, max_age_days, now):
 
 def rows_for(part, media, entries, resume_max_age_days=0, now=None):
     """Turn Trakt's response for a part into library rows."""
+    make = _ROWS.get(part)
+    if make is None:
+        return []
     now = now or time.time()
     rows = []
     for e in entries:
-        if part in ("watched", "collection") and media == "movie":
-            rows.append(row(part, "movie", _tmdb(e.get("movie")), _trakt(e.get("movie")),
-                            value=e.get("plays", 1), at=e.get("last_watched_at") or e.get("collected_at")))
-        elif part in ("watched", "collection") and media == "episode":
-            show = _tmdb(e.get("show"))
-            if not show:
-                continue
-            for season in e.get("seasons") or []:
-                for ep in season.get("episodes") or []:
-                    # The progress format may list every aired episode with completed true/false.
-                    if ep.get("completed") is False or ep.get("plays") == 0:
-                        continue
-                    rows.append(row(part, "episode", show=show, season=season.get("number"), episode=ep.get("number"),
-                                    value=ep.get("plays") or 1, at=ep.get("last_watched_at") or ep.get("collected_at")))
-        elif part == "ratings":
-            if media in ("movie", "show"):
-                rows.append(row(part, media, _tmdb(e.get(media)), _trakt(e.get(media)), value=e.get("rating"),
-                                at=e.get("rated_at")))
-            elif media == "season":
-                rows.append(row(part, "season", show=_tmdb(e.get("show")), season=(e.get("season") or {}).get("number"),
-                                value=e.get("rating"), at=e.get("rated_at")))
-            else:
-                ep = e.get("episode") or {}
-                rows.append(row(part, "episode", show=_tmdb(e.get("show")), season=ep.get("season"),
-                                episode=ep.get("number"), value=e.get("rating"), at=e.get("rated_at")))
-        elif part in ("watchlist", "favourites"):
-            item = e.get(media)
-            rows.append(row(part, media, _tmdb(item), _trakt(item), value=e.get("rank"), at=e.get("listed_at")))
-        elif part in ("hidden", "dropped"):
-            rows.append(row(part, "show", _tmdb(e.get("show")), _trakt(e.get("show")),
-                            at=e.get("hidden_at") or e.get("dropped_at")))
-        elif part == "playback":
-            if _old(e.get("paused_at"), resume_max_age_days, now):
-                continue   # stale resume points are left out
-            extra = {"playback_id": e.get("id")}
-            if media == "movie":
-                rows.append(row(part, "movie", _tmdb(e.get("movie")), value=e.get("progress"), at=e.get("paused_at"),
-                                extra=extra))
-            else:
-                ep = e.get("episode") or {}
-                rows.append(row(part, "episode", show=_tmdb(e.get("show")), season=ep.get("season"),
-                                episode=ep.get("number"), value=e.get("progress"), at=e.get("paused_at"), extra=extra))
+        rows.extend(make(part, media, e, resume_max_age_days, now))
     return [r for r in rows if r[2] or r[4]]   # need a TMDB ID for the item or its show
+
+
+def _watched_or_collected(part, media, e, *_):
+    if media == "movie":
+        movie = e.get("movie")
+        return [row(part, "movie", _tmdb(movie), _trakt(movie), value=e.get("plays", 1),
+                    at=e.get("last_watched_at") or e.get("collected_at"))]
+    show = _tmdb(e.get("show"))
+    if not show:
+        return []
+    rows = []
+    for season in e.get("seasons") or []:
+        for ep in season.get("episodes") or []:
+            # The progress format may list every aired episode with completed true/false.
+            if ep.get("completed") is False or ep.get("plays") == 0:
+                continue
+            rows.append(row(part, "episode", show=show, season=season.get("number"), episode=ep.get("number"),
+                            value=ep.get("plays") or 1, at=ep.get("last_watched_at") or ep.get("collected_at")))
+    return rows
+
+
+def _rating(part, media, e, *_):
+    if media in ("movie", "show"):
+        return [row(part, media, _tmdb(e.get(media)), _trakt(e.get(media)), value=e.get("rating"),
+                    at=e.get("rated_at"))]
+    if media == "season":
+        return [row(part, "season", show=_tmdb(e.get("show")), season=(e.get("season") or {}).get("number"),
+                    value=e.get("rating"), at=e.get("rated_at"))]
+    ep = e.get("episode") or {}
+    return [row(part, "episode", show=_tmdb(e.get("show")), season=ep.get("season"), episode=ep.get("number"),
+                value=e.get("rating"), at=e.get("rated_at"))]
+
+
+def _listed(part, media, e, *_):
+    item = e.get(media)
+    return [row(part, media, _tmdb(item), _trakt(item), value=e.get("rank"), at=e.get("listed_at"))]
+
+
+def _hidden(part, media, e, *_):
+    show = e.get("show")
+    return [row(part, "show", _tmdb(show), _trakt(show), at=e.get("hidden_at") or e.get("dropped_at"))]
+
+
+def _resume_point(part, media, e, max_age_days, now):
+    if _old(e.get("paused_at"), max_age_days, now):
+        return []   # stale resume points are left out
+    extra = {"playback_id": e.get("id")}
+    if media == "movie":
+        return [row(part, "movie", _tmdb(e.get("movie")), value=e.get("progress"), at=e.get("paused_at"), extra=extra)]
+    ep = e.get("episode") or {}
+    return [row(part, "episode", show=_tmdb(e.get("show")), season=ep.get("season"), episode=ep.get("number"),
+                value=e.get("progress"), at=e.get("paused_at"), extra=extra)]
+
+
+# How each part's entries become rows
+_ROWS = {"watched": _watched_or_collected, "collection": _watched_or_collected, "ratings": _rating,
+         "watchlist": _listed, "favourites": _listed, "hidden": _hidden, "dropped": _hidden,
+         "playback": _resume_point}
 
 
 class Syncer:

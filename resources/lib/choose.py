@@ -192,59 +192,69 @@ def visible_filter(media):
 
 
 def find_sources(app, params, prepared=None, fresh=False):
-    """Search (or reuse recent results). Returns (request, title, meta, poster, fanart, results, clear) or None.
+    """Search (or reuse recent results). Returns (request, title, meta, poster, fanart, results) or None.
     prepared: (request, title, meta, poster, fanart) instead of looking the title up on TMDB (window tests)."""
     try:
         request, title, meta, poster, fanart = prepared or _request_for(app, params)
     except HttpError:
         kodi.notify(kodi.text("tmdb_unreachable"))
         return None
-    manager = packages(app)
-    providers = manager.providers(enabled_only=True)
     key = request_key(request)
     hours = kodi.setting_int("sources.cache_hours")
     if fresh:
         app.store.cache_delete(key)   # "Search again": forget what was found before
-    saved = app.store.cache_get(key) if hours > 0 and not fresh else None
-    if saved:
-        results = [Source(s) for s in saved]
-        for source in results:   # results saved by an older version may have a cinema recording labelled 1080p
-            if re.search(found_sources.CAM_PATTERN, found_sources._words(source.get("release_title"))):
-                source["quality"] = "CAM"
-        checker = _checker(app)
-        if checker:    # readiness changes faster than the results: check again
-            try:
-                checker([s for s in results if s.get("debrid") != "cloud"])
-            except PremiumizeError as error:
-                kodi.log(f"Couldn't check saved sources: {error}")
-    else:
-        if app.premiumize.ready and kodi.setting_bool("premiumize.cloud"):
-            providers = providers + [CLOUD_PROVIDER]
-        if not providers:
-            kodi.notify(kodi.text("no_providers"))
+    results = _saved_results(app, key) if hours > 0 and not fresh else None
+    if not results:
+        results = _new_search(app, request, title, fanart)
+        if results is None:
             return None
-        checker = _checker(app)
-        early = early_stop(ready_only=checker is not None)
-        search = Search(providers, request, timeout=max(kodi.setting_int("sources.timeout"), 5), early_stop=early,
-                        host_lists=_host_lists(app), call=_call_with_cloud(app), checker=checker,
-                        visible=visible_filter(request["media"]),
-                        record=lambda p, status, count: p["kind"] == "cloud" or manager.record_result(
-                            p["package"], p["kind"], p["name"], status, count)).start()
-        outcome = windows.run_search(search, title, fanart, early)
-        if outcome == "cancelled":
-            return None
-        search.check_new()
-        results = search.results()
         if results and hours > 0:
             app.store.cache_set(key, [dict(s) for s in results], hours * 3600)
     if not results:
         kodi.notify(kodi.text("no_sources_found"))
         return None
+    return request, title, meta, poster, fanart, results
 
-    def clear():
-        app.store.cache_delete(key)
-        kodi.notify(kodi.text("results_cleared"))
-    return request, title, meta, poster, fanart, results, clear
+
+def _saved_results(app, key):
+    """Results found within the last few hours, checked again with Premiumize, or None."""
+    saved = app.store.cache_get(key)
+    if not saved:
+        return None
+    results = [Source(s) for s in saved]
+    for source in results:   # results saved by an older version may have a cinema recording labelled 1080p
+        if re.search(found_sources.CAM_PATTERN, found_sources._words(source.get("release_title"))):
+            source["quality"] = "CAM"
+    checker = _checker(app)
+    if checker:    # readiness changes faster than the results: check again
+        try:
+            checker([s for s in results if s.get("debrid") != "cloud"])
+        except PremiumizeError as error:
+            kodi.log(f"Couldn't check saved sources: {error}")
+    return results
+
+
+def _new_search(app, request, title, fanart):
+    """Ask every enabled provider (and your cloud), showing the search window. Returns the results,
+    or None if there's nothing to search or you cancelled."""
+    manager = packages(app)
+    providers = manager.providers(enabled_only=True)
+    if app.premiumize.ready and kodi.setting_bool("premiumize.cloud"):
+        providers = providers + [CLOUD_PROVIDER]
+    if not providers:
+        kodi.notify(kodi.text("no_providers"))
+        return None
+    checker = _checker(app)
+    early = early_stop(ready_only=checker is not None)
+    search = Search(providers, request, timeout=max(kodi.setting_int("sources.timeout"), 5), early_stop=early,
+                    host_lists=_host_lists(app), call=_call_with_cloud(app), checker=checker,
+                    visible=visible_filter(request["media"]),
+                    record=lambda p, status, count: p["kind"] == "cloud" or manager.record_result(
+                        p["package"], p["kind"], p["name"], status, count)).start()
+    if windows.run_search(search, title, fanart, early) == "cancelled":
+        return None
+    search.check_new()
+    return search.results()
 
 
 def play(plugin, app):
@@ -314,7 +324,7 @@ def window_test(plugin, app):
             return
         chooser = windows.Chooser(search.results(), "movie", SAMPLE_TITLE, "", kodi.ICON, kodi.FANART, filter_rules,
                                   lambda: ranking.load_rules(app.store),
-                                  {"filter": pick_filter, "sort": lambda: edit_sort_rules(app.store), "clear": lambda: None})
+                                  {"filter": pick_filter, "sort": lambda: edit_sort_rules(app.store)})
         windows.choose_source(chooser)
         return
     if which == "search":
@@ -340,5 +350,5 @@ def window_test(plugin, app):
         return
     chooser = windows.Chooser(sample_sources(), "movie", SAMPLE_TITLE, "2024 · 1 h 52 min · Drama",
                               kodi.ICON, kodi.FANART, filter_rules, lambda: ranking.load_rules(app.store),
-                              {"filter": pick_filter, "sort": lambda: edit_sort_rules(app.store), "clear": lambda: None})
+                              {"filter": pick_filter, "sort": lambda: edit_sort_rules(app.store)})
     windows.choose_source(chooser)
