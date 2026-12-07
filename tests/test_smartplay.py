@@ -241,3 +241,67 @@ def test_context_menu_plays_never_get_kodis_own_resume_question(show):
     call("?action=movie_list&kind=popular")
     commands = dict(Directory.items[0][1].context_menu)
     assert commands["Search for sources again"].startswith("PlayMedia(") and commands["Search for sources again"].endswith(",noresume)")
+
+
+@pytest.fixture
+def nothing_ready(show, monkeypatch):
+    """Smart Play gets to the next episode with nothing ready, so it falls back to searching."""
+    import xbmc
+    played, searches = [], []
+
+    def fake_follow(self, monitor=None):
+        self.ended = True
+        return 100
+    monkeypatch.setattr(playback.Follower, "follow", fake_follow)
+    monkeypatch.setattr(smartplay.SmartPlay, "finish",
+                        lambda self, ended: None if self.target.episode == 2 else _prepared(self.target))
+    monkeypatch.setattr(smartplay, "wait_for", lambda prepared, monitor: None)
+    monkeypatch.setattr(smartplay, "still_watching", lambda in_a_row: (True, False))
+    monkeypatch.setattr(xbmc.Player, "play", lambda self, link, item=None: played.append(link), raising=False)
+    monkeypatch.setattr(playback.choose, "find_sources",
+                        lambda app, params, prepared=None, fresh=False: searches.append(
+                            (params["episode"], fresh)) or ("request", "found"))
+    return played, searches, monkeypatch
+
+
+def _prepared(current):
+    class Prepared:
+        target = playback.Target(context.App(), {"media": "episode", "tmdb_id": 50, "season": 1,
+                                                 "episode": current.episode + 1})
+        link = None                                          # nothing ready in time
+        source = None
+    return Prepared()
+
+
+def test_search_again_from_smart_play_searches_again(nothing_ready):
+    """Fixed in 2.1.1: "Search again" in Source Select used to stop Smart Play instead of searching again."""
+    played, searches, monkeypatch = nothing_ready
+    answers = [(playback.windows.SEARCH_AGAIN, None), ({"provider": "p"}, "https://dl/second-search")]
+    monkeypatch.setattr(playback, "pick_and_resolve", lambda app, target, found: answers.pop(0))
+    app = context.App()
+    playback.follow_episodes(app, target(app, 1, 1), "plugin://x", 0)
+    assert searches == [(2, False), (2, True)]               # the second search is a fresh one
+    assert played == ["https://dl/second-search"]
+
+
+def test_a_premiumize_problem_in_smart_play_says_so(nothing_ready):
+    """Fixed in 2.1.1: Smart Play used to stop without a word when Premiumize refused."""
+    from resources.lib.premiumize import PremiumizeError
+    played, searches, monkeypatch = nothing_ready
+
+    def refused(app, target, found):
+        raise PremiumizeError("bad_key")
+    monkeypatch.setattr(playback, "pick_and_resolve", refused)
+    app = context.App()
+    playback.follow_episodes(app, target(app, 1, 1), "plugin://x", 0)
+    assert played == []
+    assert ("ok", "Premiumize didn't accept SpongeTV's sign-in or API key. Sign in again in Tools, Accounts and "
+                  "API keys.") in FakeDialog.shown
+
+
+def test_cancelling_smart_play_source_select_stops_quietly(nothing_ready):
+    played, searches, monkeypatch = nothing_ready
+    monkeypatch.setattr(playback, "pick_and_resolve", lambda app, target, found: (None, None))
+    app = context.App()
+    playback.follow_episodes(app, target(app, 1, 1), "plugin://x", 0)
+    assert played == [] and searches == [(2, False)] and FakeDialog.shown == []

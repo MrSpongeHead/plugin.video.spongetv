@@ -458,8 +458,7 @@ def play(plugin, app, target=None):
             try:
                 source, link = pick_and_resolve(app, target, found)
             except PremiumizeError as error:
-                xbmcgui.Dialog().ok(kodi.text("grp_premiumize"),
-                                    kodi.text("pm_no_key" if error.kind == "no_key" else "pm_bad_key"))
+                premiumize_problem(error)
                 return
             if source != windows.SEARCH_AGAIN:
                 break
@@ -690,14 +689,7 @@ def _follow_episodes(app, target, url, start_at, monitor, watched):
         link = prepared.link
         if not link:   # nothing ready: the normal way, with the search window and Source Select
             kodi.log(f"Smart Play: nothing ready for {target.key}, searching")
-            found = choose.find_sources(app, {"media": "episode", "tmdb_id": target.tmdb_id,
-                                              "season": target.season, "episode": target.episode})
-            if not found:
-                return
-            try:
-                _, link = pick_and_resolve(app, target, found)
-            except PremiumizeError:
-                return
+            link = _search_and_pick(app, target)
             if not link:
                 return
         url = link   # played directly, so Kodi files its resume point against the link
@@ -705,3 +697,27 @@ def _follow_episodes(app, target, url, start_at, monitor, watched):
         kodi.log(f"Smart Play: playing {target.key} from {source.get('provider')}: {source.get('release_title')}")
         xbmc.Player().play(link, target.list_item(app, link))
 
+
+
+def _search_and_pick(app, target):
+    """Smart Play's next episode when nothing was ready: the search window and Source Select, as when you
+    press play, including "Search again". Returns the link, or None if you stopped or nothing played."""
+    params = {"media": "episode", "tmdb_id": target.tmdb_id, "season": target.season, "episode": target.episode}
+    fresh = False
+    while True:
+        found = choose.find_sources(app, params, fresh=fresh)
+        if not found:
+            return None
+        try:
+            source, link = pick_and_resolve(app, target, found)
+        except PremiumizeError as error:
+            premiumize_problem(error)
+            return None
+        if source != windows.SEARCH_AGAIN:
+            return link
+        fresh = True                                  # "Search again" in Source Select
+
+
+def premiumize_problem(error):
+    """Premiumize refused while getting a link: say how to fix it."""
+    xbmcgui.Dialog().ok(kodi.text("grp_premiumize"), kodi.text("pm_no_key" if error.kind == "no_key" else "pm_bad_key"))
