@@ -187,44 +187,21 @@ def debrid_name(app):
 
 
 def pick_and_resolve(app, target, found):
-    """Auto Play or Source Select, then resolve with fall-through. Returns (source, link) or (None, None)."""
-    request, title, meta, poster, fanart, results = found
-    ordered = ranking.sort_sources(ranking.apply_filter(results, choose.filter_rules()[1], target.media),
-                                   ranking.load_rules(app.store))
+    """Auto Play or Source Select, then resolve with fall-through. Returns (source, link) or (None, None),
+    or (SEARCH_AGAIN, None) when you ask for a fresh search."""
+    _, title, meta, poster, fanart, results = found
     attempts = max(1, kodi.setting_int("play.attempts") or 3)
-    dialog = xbmcgui.DialogProgress()
-
-    def resolving(number, source):
-        if not dialog_open[0]:
-            dialog.create(kodi.text("getting_link"), "")
-            dialog_open[0] = True
-        dialog.update(int(100 * (number - 1) / attempts), kodi.text("trying_source", number=number,
-                      quality=source["quality"], name=source.get("release_title") or ""))
-    dialog_open = [False]
-
-    def finish(answer):
-        if dialog_open[0]:
-            dialog.close()
-            dialog_open[0] = False
-        return answer
-
+    box = GettingLink(attempts)
     best = caching.best_offer(results, choose.filter_rules()[1], ranking.load_rules(app.store), target.media)
     if best:
         # Nothing is ready: offer to have Premiumize download the best one (Cancel carries on as before)
-        choice = caching.ask(best, nothing_ready=True)
-        if choice == caching.WAIT:
-            link = caching.wait(app, best, title, lambda s: resolve_link(app, target, s))
-            if link:
-                return best, link
-        elif choice == caching.BACKGROUND:
-            caching.background(app, best, title)
-            return None, None
+        answer = _download_offer(app, target, best, title, nothing_ready=True)
+        if answer is not None:
+            return answer
     if mode_for(target.media) == AUTO_PLAY:
-        source, link = resolve_first(app, target, ordered, attempts, resolving)
-        finish(None)
-        if link:
-            return source, link
-        kodi.notify(kodi.text("auto_play_failed"))
+        answer = _auto_play(app, target, results, attempts, box)
+        if answer is not None:
+            return answer
     chooser = windows.Chooser(results, target.media, title, meta, poster, fanart, choose.filter_rules,
                               lambda: ranking.load_rules(app.store),
                               {"filter": choose.pick_filter, "sort": lambda: choose.edit_sort_rules(app.store)})
@@ -234,31 +211,85 @@ def pick_and_resolve(app, target, found):
             return windows.SEARCH_AGAIN, None
         if not picked:
             return None, None
-        shown = chooser.visible()
-        rest = shown[shown.index(picked) + 1:] if picked in shown else []
-        if caching.offered(picked):
-            # The caching assistant: have Premiumize download it, and wait or carry on in the background
-            choice = caching.ask(picked)
-            if choice == caching.WAIT:
-                link = caching.wait(app, picked, title, lambda s: resolve_link(app, target, s))
-                if link:
-                    return picked, link
-                continue
-            if choice == caching.BACKGROUND:
-                caching.background(app, picked, title)
-                return None, None
-            continue
-        if picked.get("debrid") == "uncached":
-            # It can't play until the service downloads it, so say which way SpongeTV goes instead
-            if not any(s.get("debrid") != "uncached" for s in rest):
-                kodi.notify(kodi.text("not_cached_none", service=debrid_name(app)))
-                continue
-            kodi.notify(kodi.text("not_cached_next", service=debrid_name(app)))
-        source, link = resolve_first(app, target, [picked] + rest, attempts, resolving)
-        finish(None)
+        answer = _play_picked(app, target, chooser, picked, title, attempts, box)
+        if answer is not None:
+            return answer
+
+
+class GettingLink:
+    """The "Getting link" box while sources are tried: opened for the first, updated for each, closed after."""
+
+    def __init__(self, attempts):
+        self.attempts = attempts
+        self.dialog = None
+
+    def trying(self, number, source):
+        if self.dialog is None:
+            self.dialog = xbmcgui.DialogProgress()
+            self.dialog.create(kodi.text("getting_link"), "")
+        self.dialog.update(int(100 * (number - 1) / self.attempts), kodi.text(
+            "trying_source", number=number, quality=source["quality"], name=source.get("release_title") or ""))
+
+    def close(self):
+        if self.dialog is not None:
+            self.dialog.close()
+            self.dialog = None
+
+
+def _try_sources(app, target, candidates, attempts, box):
+    """resolve_first, showing the "Getting link" box while it works. Returns (source, link) or (None, None)."""
+    try:
+        return resolve_first(app, target, candidates, attempts, box.trying)
+    finally:
+        box.close()
+
+
+def _auto_play(app, target, results, attempts, box):
+    """The best sources your filter allows, in your sort order. Returns (source, link), or None (and says
+    so) when none would play, for Source Select to open instead."""
+    ordered = ranking.sort_sources(ranking.apply_filter(results, choose.filter_rules()[1], target.media),
+                                   ranking.load_rules(app.store))
+    source, link = _try_sources(app, target, ordered, attempts, box)
+    if link:
+        return source, link
+    kodi.notify(kodi.text("auto_play_failed"))
+    return None
+
+
+def _play_picked(app, target, chooser, picked, title, attempts, box):
+    """The source you picked in Source Select, falling through to those below it. Returns (source, link),
+    (None, None) when it's downloading in the background, or None to go back to Source Select."""
+    shown = chooser.visible()
+    rest = shown[shown.index(picked) + 1:] if picked in shown else []
+    if caching.offered(picked):
+        # The caching assistant: have Premiumize download it, and wait or carry on in the background
+        return _download_offer(app, target, picked, title)
+    if picked.get("debrid") == "uncached":
+        # It can't play until the service downloads it, so say which way SpongeTV goes instead
+        if not any(s.get("debrid") != "uncached" for s in rest):
+            kodi.notify(kodi.text("not_cached_none", service=debrid_name(app)))
+            return None
+        kodi.notify(kodi.text("not_cached_next", service=debrid_name(app)))
+    source, link = _try_sources(app, target, [picked] + rest, attempts, box)
+    if link:
+        return source, link
+    kodi.notify(kodi.text("source_failed"))
+    return None
+
+
+def _download_offer(app, target, source, title, nothing_ready=False):
+    """The caching assistant's question for one source. Returns (source, link) when it plays after waiting,
+    (None, None) when it's downloading in the background, or None to carry on (Cancel, or the wait ended
+    without a link)."""
+    choice = caching.ask(source, nothing_ready=True) if nothing_ready else caching.ask(source)
+    if choice == caching.WAIT:
+        link = caching.wait(app, source, title, lambda s: resolve_link(app, target, s))
         if link:
             return source, link
-        kodi.notify(kodi.text("source_failed"))
+    elif choice == caching.BACKGROUND:
+        caching.background(app, source, title)
+        return None, None
+    return None
 
 
 # -- following playback -----------------------------------------------------------------------------------------

@@ -1,5 +1,8 @@
 SpongeTV changes, newest first.
 
+2.2.1
+  Source Select: the line under Choose a source (the title and the counts) now scrolls when it's too long to fit, instead of being cut off. Behind the scenes, the code that chooses and starts a source is split into smaller parts, with new tests. The Getting link box now also closes if Premiumize refuses SpongeTV's sign-in while a link is being fetched, before the message explaining it.
+
 2.2.0
   Behind the scenes: the code that finds sources and the code that turns Trakt data into your lists are split into smaller parts, with new tests. Nothing should look or work differently. Also removed an unused "clear these results" action that every search set up (Tools' Clear source results is unchanged).
 

@@ -27,6 +27,7 @@
             <left>212</left><top>118</top><width>932</width><height>34</height>
             <font>font12</font><textcolor>FFA9BCD6</textcolor><aligny>center</aligny>
             <label>$INFO[Window.Property(subheading)]</label>
+            <scroll>true</scroll>
         </control>
         <control type="image">
             <left>1168</left><top>78</top><width>320</width><height>60</height>

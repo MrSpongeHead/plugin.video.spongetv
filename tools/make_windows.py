@@ -43,13 +43,16 @@ def image(x, y, w, h, texture, colour=None, border=None, visible=None, aspect=No
 
 
 def label(x, y, w, h, font, colour, text, align=None, aligny="center", visible=None, indent="        ",
-          textbox=False):
+          textbox=False, scroll=False):
+    """scroll: a label that scrolls only when its text is too long to fit (Kodi leaves it still otherwise)."""
     kind = "textbox" if textbox else "label"
     out = [f'{indent}<control type="{kind}">',
            f"{indent}    <left>{x}</left><top>{y}</top><width>{w}</width><height>{h}</height>",
            f"{indent}    <font>{font}</font><textcolor>{colour}</textcolor>"
            + (f"<align>{align}</align>" if align else "") + (f"<aligny>{aligny}</aligny>" if aligny and not textbox else ""),
            f"{indent}    <label>{text}</label>"]
+    if scroll:
+        out.append(f"{indent}    <scroll>true</scroll>")
     if visible:
         out.append(f"{indent}    <visible>{visible}</visible>")
     return "\n".join(out + [f"{indent}</control>"])
@@ -130,7 +133,7 @@ def source_row(focused):
     parts.append(label(COL_Q, 15, 112, 48, "font20_title", TEXT, item("quality"), align="center",
                        visible="!" + dark_badge, indent=i))
     parts.append(label(COL_REL, 6, 470, 38, "font25_title", TEXT, "$INFO[ListItem.Label]", indent=i))
-    parts.append(label(COL_REL, 42, 470, 30, "font_flag", TEXT2, "$INFO[ListItem.Label2]", indent=i))
+    parts.append(label(COL_REL, 42, 470, 30, "font_flag", TEXT2, "$INFO[ListItem.Label2]", indent=i, scroll=focused))
     parts.append(label(COL_SIZE, 0, 140, ROW_H, "font10", TEXT, item("size"), indent=i))
     parts.append(image(COL_STATUS, 33, 12, 12, "spongetv-dot.png", item("status_colour"), indent=i))
     for kind_test, colour in (("String.IsEqual(ListItem.Property(status_kind),cached)", TEAL),
@@ -149,7 +152,7 @@ def source_select():
     # header: logo, title, subtitle, Filter and Sort
     c.append(image(96, 64, 88, 88, prop("logo"), aspect="keep"))
     c.append(label(212, 62, 920, 56, "font45_title", TEXT, prop("heading")))
-    c.append(label(212, 118, 932, 34, "font12", TEXT2, prop("subheading")))
+    c.append(label(212, 118, 932, 34, "font12", TEXT2, prop("subheading"), scroll=True))
     c.append(button(2002, 1168, 78, 320, 60, prop("filter_label"), "font20_title", radius=32,
                     icon=("spongetv-filter.png", TEAL, 30),
                     nav="            <onright>2003</onright><ondown>1000</ondown>"))
