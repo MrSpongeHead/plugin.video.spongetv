@@ -1,5 +1,8 @@
 SpongeTV changes, newest first.
 
+2.2.2
+  Episodes are now named to Trakt by their own TMDB ID, not their number, when you watch them, mark them watched or unwatched, or rate them. So Trakt records the right episode even when it numbers a season differently from TMDB (as with The Curse of Oak Island season 14). If Trakt doesn't have an episode yet, nothing is sent rather than the wrong one, and the context menu says so instead of showing a tick the next sync takes away. When Trakt doesn't know the TMDB ID, its episode with the same number is used only if it's the same episode (the same TMDB ID, or none and the same title). The ticks shown after a sync still follow Trakt's numbering, so they line up once Trakt catches up. The playback split planned for 2.2.2 moves to 2.2.3.
+
 2.2.1
   Source Select: the line under Choose a source (the title and the counts) now scrolls when it's too long to fit, instead of being cut off. Behind the scenes, the code that chooses and starts a source is split into smaller parts, with new tests. The Getting link box now also closes if Premiumize refuses SpongeTV's sign-in while a link is being fetched, before the message explaining it.
 

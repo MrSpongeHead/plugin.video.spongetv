@@ -32,7 +32,7 @@ REFRESH_MARGIN = 24 * 3600   # refresh when a token has less than a day left
 
 
 class TraktError(Exception):
-    """kind is one of: signed_out, forbidden, account_limit, locked, vip, not_found, rate,
+    """kind is one of: signed_out, forbidden, account_limit, locked, vip, not_found, episode_unknown, rate,
     unavailable, network, sign_in_denied, sign_in_expired, sign_in_limit."""
 
     def __init__(self, kind, status=None, detail=""):

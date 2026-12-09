@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.spongetv" name="SpongeTV" version="2.2.1" provider-name="MrSpongeHead">
+<addon id="plugin.video.spongetv" name="SpongeTV" version="2.2.2" provider-name="MrSpongeHead">
     <requires>
         <import addon="xbmc.python" version="3.0.1"/>
         <import addon="script.module.requests" version="2.27.0"/>
@@ -17,10 +17,10 @@
         <license>GPL-3.0-or-later</license>
         <source>https://github.com/MrSpongeHead/plugin.video.spongetv</source>
         <reuselanguageinvoker>false</reuselanguageinvoker>
-        <news>2.2.1: Source Select: the line under Choose a source (the title and the counts) now scrolls when it's too long to fit, instead of being cut off. Behind the scenes, the code that chooses and starts a source is split into smaller parts, with new tests.
+        <news>2.2.2: Episodes are now named to Trakt by their own TMDB ID, not their number, when you watch them, mark them watched or unwatched, or rate them. So Trakt records the right episode even when it numbers a season differently from TMDB (as with The Curse of Oak Island season 14). If Trakt doesn't have an episode yet, nothing is sent rather than the wrong one, and the context menu says so instead of showing a tick the next sync takes away.
+2.2.1: Source Select: the line under Choose a source (the title and the counts) now scrolls when it's too long to fit, instead of being cut off. Behind the scenes, the code that chooses and starts a source is split into smaller parts, with new tests.
 2.2.0: Behind the scenes: the code that finds sources and the code that turns Trakt data into your lists are split into smaller parts, with new tests. Nothing should look or work differently.
 2.1.1: When Smart Play has nothing ready for the next episode, it opens the search and Source Select. Choosing Search again there now searches again, as it does when you press play (it used to stop). If Premiumize refuses at that point, SpongeTV now says how to fix it instead of stopping without a word.
-2.0.1: New setting in General: Searches to show (10, 20, 50, 100 or All; 20 unless changed) sets how many saved searches the Search menu lists, newest first. Every search is still kept until you remove it.
 2.0.0: Release 2, the Premiumize extras: Tools, Premiumize (account, transfers, your cloud), the caching assistant and the optional tidy-up.
 Earlier changes: changelog.txt</news>
         <assets>

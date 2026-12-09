@@ -268,6 +268,7 @@ STRINGS = {
     "trakt_err_locked": (30503, "Your Trakt account is locked. Check it on trakt.tv."),
     "trakt_err_vip": (30504, "This needs Trakt VIP."),
     "trakt_err_not_found": (30505, "Trakt couldn't find that."),
+    "trakt_err_episode_unknown": (30984, "Trakt doesn't have this episode yet, so nothing was changed. Try again in a day or so."),
     "trakt_err_rate": (30506, "Trakt asked SpongeTV to slow down. Try again in a minute."),
     "trakt_err_unavailable": (30507, "Couldn't reach Trakt. Try again later."),
     "trakt_err_denied": (30508, "The sign-in was declined on Trakt."),

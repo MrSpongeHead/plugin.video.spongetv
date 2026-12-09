@@ -17,6 +17,7 @@ import xbmcgui
 from resources.lib import airtime, artwork, caching, choose, kodi, listing, options, ranking, windows
 from resources.lib.premiumize import PremiumizeError
 from resources.lib.sources import movie_request
+from resources.lib.trakt import TraktError
 
 SOURCE_SELECT, AUTO_PLAY = 0, 1
 SAVE_EVERY = 10            # seconds between local resume point saves
@@ -72,8 +73,16 @@ class Target:
     def trakt_body(self, progress):
         if self.media == "movie":
             return {"movie": {"ids": {"tmdb": self.tmdb_id}}, "progress": round(progress, 2)}
-        return {"show": {"ids": {"tmdb": self.tmdb_id}}, "episode": {"season": self.season, "number": self.episode},
-                "progress": round(progress, 2)}
+        return self.trakt_episode.scrobble_body(round(progress, 2))
+
+    @property
+    def trakt_episode(self):
+        """How this episode is named to Trakt: by its own TMDB ID (see trakt_episode)."""
+        if getattr(self, "_trakt_episode", None) is None:
+            from resources.lib import trakt_episode
+            details = dict(self.episode_details or {}, season_number=self.season, episode_number=self.episode)
+            self._trakt_episode = trakt_episode.from_tmdb(self.tmdb_id, details)
+        return self._trakt_episode
 
     def list_item(self, app, link):
         display = options.display(app)
@@ -335,7 +344,28 @@ class Follower(xbmc.Player):
         """True if Trakt took it (or it was queued to send later)."""
         if not self.app.signed_in or not self.target.tmdb_id:
             return False   # not signed in, or the made-up window-test film
+        episode = self.target.trakt_episode if self.target.media == "episode" else None
+        if episode is not None and episode.unknown:
+            return False   # Trakt hasn't got this episode: already said so in the log
         try:
+            self.app.trakt.scrobble(action, self.target.trakt_body(percent))
+            return True
+        except TraktError as error:
+            if error.kind == "not_found" and episode is not None:
+                return self._scrobble_by_number(action, percent, episode)
+            kodi.log_error(f"Scrobble {action} failed: {error}")
+            return False
+        except Exception as error:   # never let Trakt stop playback
+            kodi.log_error(f"Scrobble {action} failed: {error}")
+            return False
+
+    def _scrobble_by_number(self, action, percent, episode):
+        """Trakt didn't know the episode by its TMDB ID: by its number, if that's the same episode on Trakt."""
+        from resources.lib import trakt_episode
+        try:
+            if not trakt_episode.try_by_number(self.app, episode):
+                kodi.log(f"Not telling Trakt about {self.target.key}: Trakt doesn't have this episode yet")
+                return False
             self.app.trakt.scrobble(action, self.target.trakt_body(percent))
             return True
         except Exception as error:   # never let Trakt stop playback

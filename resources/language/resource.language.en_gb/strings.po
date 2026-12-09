@@ -2830,3 +2830,7 @@ msgstr ""
 msgctxt "#30983"
 msgid "Dropped on Trakt"
 msgstr ""
+
+msgctxt "#30984"
+msgid "Trakt doesn't have this episode yet, so nothing was changed. Try again in a day or so."
+msgstr ""

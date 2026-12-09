@@ -33,6 +33,7 @@ class Target:
         self.episode = _int(params.get("episode"))
         if self.media == "tv":
             self.media = "show"
+        self.episode_ref = None    # for an episode: how it's named to Trakt (see trakt_episode), set by menu()
 
     def body(self, **extra):
         if self.media == "movie":
@@ -41,8 +42,27 @@ class Target:
             return {"shows": [dict({"ids": {"tmdb": self.show}}, **extra)]}
         if self.media == "season":
             return {"shows": [{"ids": {"tmdb": self.show}, "seasons": [dict({"number": self.season}, **extra)]}]}
+        if self.episode_ref is not None:
+            return self.episode_ref.sync_body(**extra)
         return {"shows": [{"ids": {"tmdb": self.show}, "seasons": [
             {"number": self.season, "episodes": [dict({"number": self.episode}, **extra)]}]}]}
+
+
+def _send(app, path, target, **extra):
+    """POST a /sync change, and make sure Trakt matched it. Trakt answers 200 even when it couldn't find
+    the item, listing it under not_found; before 2.2.2 that went unnoticed, so the change was made here
+    but not on Trakt, and the next sync quietly undid it. An episode Trakt doesn't know by its TMDB ID is
+    tried by its number, if that's the same episode on Trakt."""
+    from resources.lib import trakt_episode
+    reply = app.trakt.post(path, target.body(**extra))
+    if not trakt_episode.not_found(reply):
+        return reply
+    if target.episode_ref is not None and trakt_episode.try_by_number(app, target.episode_ref):
+        reply = app.trakt.post(path, target.body(**extra))
+        if not trakt_episode.not_found(reply):
+            return reply
+    kind = "episode_unknown" if target.episode_ref is not None else "not_found"
+    raise TraktError(kind, 200, f"{path}: Trakt couldn't find it")
 
 
 def _int(value):
@@ -95,6 +115,9 @@ def menu(plugin, app):
         kodi.notify(kodi.text("trakt_not_signed_in"))
         return
     target = Target(plugin.params)
+    if target.media == "episode":
+        from resources.lib import trakt_episode
+        target.episode_ref = trakt_episode.look_up(app, target.show, target.season, target.episode)
     choices = _choices(app, target)
     picked = xbmcgui.Dialog().contextmenu([kodi.text(label) for label, _ in choices])
     if picked < 0:
@@ -164,14 +187,14 @@ def _forget_resume_points(app, target):
 
 
 def watch(app, target):
-    app.trakt.post("/sync/history", target.body())
+    _send(app, "/sync/history", target)
     _forget_resume_points(app, target)    # before the local update, which forgets Trakt's resume point IDs
     _mark_local(app, target, True)
     return True
 
 
 def unwatch(app, target):
-    app.trakt.post("/sync/history/remove", target.body())
+    _send(app, "/sync/history/remove", target)
     _mark_local(app, target, False)
     return kodi.text("done_mark_unwatched")
 
@@ -222,11 +245,11 @@ def rate(app, target):
     if picked < 0:
         return False
     if picked == 10:
-        app.trakt.post("/sync/ratings/remove", target.body())
+        _send(app, "/sync/ratings/remove", target)
         _store_rating(app, target, None)
         return kodi.text("done_remove_rating")
     value = 10 - picked
-    app.trakt.post("/sync/ratings", target.body(rating=value))
+    _send(app, "/sync/ratings", target, rating=value)
     _store_rating(app, target, value)
     return kodi.text("done_rated", value=value)
 

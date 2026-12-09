@@ -223,7 +223,7 @@ def test_rate_an_episode(world):
     FakeDialog.script = [options.index("Rate…"), 1]   # 9 / 10
     call("?action=trakt_menu&media=episode&show=51&season=1&episode=1")
     body = world[1].posted("/sync/ratings")[0]
-    assert body == {"shows": [{"ids": {"tmdb": 51}, "seasons": [{"number": 1, "episodes": [{"number": 1, "rating": 9}]}]}]}
+    assert body == {"episodes": [{"ids": {"tmdb": 5111}, "rating": 9}]}     # by its own TMDB ID since 2.2.2
     assert fresh_app().library.rating("episode", show=51, season=1, episode=1) == 9
 
 

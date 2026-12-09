@@ -18,6 +18,7 @@ MESSAGES = {
     "locked": "trakt_err_locked",
     "vip": "trakt_err_vip",
     "not_found": "trakt_err_not_found",
+    "episode_unknown": "trakt_err_episode_unknown",
     "rate": "trakt_err_rate",
     "unavailable": "trakt_err_unavailable",
     "network": "trakt_err_unavailable",
