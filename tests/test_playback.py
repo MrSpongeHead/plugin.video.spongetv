@@ -7,7 +7,7 @@ import json
 import pytest
 
 from conftest import Directory, FakeAddon, FakeDialog
-from resources.lib import context, playback, ranking
+from resources.lib import context, following, playback, ranking
 from resources.lib.premiumize import Premiumize
 from resources.lib.sources import EarlyStop, Search, normalise
 from test_premiumize import FakePm
@@ -38,7 +38,7 @@ class EveryTorrentCached(FakePm):
 @pytest.fixture
 def premiumize(with_test_provider, monkeypatch):
     fake = EveryTorrentCached()
-    monkeypatch.setattr(playback, "START_WAIT", 1)
+    monkeypatch.setattr(following, "START_WAIT", 1)
     monkeypatch.setattr(context.App, "premiumize", property(lambda app: Premiumize(fake, "good", app.store)))
     FakeAddon.settings.update({"premiumize.api_key": "good", "premiumize.torrents": True, "premiumize.hosters": True,
                                "premiumize.cloud": True, "play.attempts": 3, "sources.hide_uncached": True,
@@ -485,7 +485,7 @@ def follow_film(monkeypatch, script, trakt):
     monkeypatch.setattr(context.App, "trakt", property(lambda self: trakt))
     app.library.add("playback", "movie", 7, value=32.0, at="2026-11-01T00:00:00.000Z")   # Trakt's old resume point
     xbmc.Player.script = script
-    follower = playback.Follower(app, playback.Target(app, {"media": "movie", "tmdb_id": 7}), "plugin://x")
+    follower = following.Follower(app, playback.Target(app, {"media": "movie", "tmdb_id": 7}), "plugin://x")
     follower.follow()
     return app, follower
 
@@ -521,11 +521,11 @@ def test_list_reloads_after_something_was_watched(premiumize, monkeypatch):
     monkeypatch.setattr(xbmc, "getInfoLabel",
                         lambda label: "plugin://plugin.video.spongetv/?action=movies" if label == "Container.FolderPath"
                         else "", raising=False)
-    playback.refresh_when_back(xbmc.Monitor(), wait=1)
+    following.refresh_when_back(xbmc.Monitor(), wait=1)
     assert "Container.Refresh" in Directory.builtins
     Directory.builtins.clear()
     monkeypatch.setattr(xbmc, "getInfoLabel", lambda label: "videodb://movies/", raising=False)
-    playback.refresh_when_back(xbmc.Monitor(), wait=1)
+    following.refresh_when_back(xbmc.Monitor(), wait=1)
     assert "Container.Refresh" not in Directory.builtins      # not SpongeTV's list: leave it alone
 
 
@@ -538,7 +538,7 @@ def test_watching_an_episode_to_the_end_marks_it_watched_straight_away(premiumiz
     app.library.add("playback", "episode", show=50, season=1, episode=2, value=40.0, at="2026-11-01T00:00:00.000Z")
     xbmc.Player.script = [(1200, 3000), (2990, 3000)]
     target = playback.Target(app, {"media": "episode", "tmdb_id": 50, "season": 1, "episode": 2})
-    follower = playback.Follower(app, target, "plugin://x")
+    follower = following.Follower(app, target, "plugin://x")
     follower.follow()
     assert follower.watched and trakt.sent[-1][0] == "stop"
     assert app.library.watched_episodes(50)[(1, 2)][0] == 1
@@ -614,7 +614,7 @@ def make_follower(monkeypatch, trakt):
     monkeypatch.setattr(context.App, "signed_in", property(lambda self: True))
     monkeypatch.setattr(context.App, "trakt", property(lambda self: trakt))
     target = playback.Target(app, {"media": "episode", "tmdb_id": 50, "season": 1, "episode": 2})
-    return app, playback.Follower(app, target, "plugin://x")
+    return app, following.Follower(app, target, "plugin://x")
 
 
 def test_a_natural_end_counts_as_watched_whatever_the_last_reading(premiumize, monkeypatch):
@@ -718,7 +718,7 @@ def test_reload_waits_for_kodis_save_notice(premiumize, monkeypatch):
     issued = []
     monkeypatch.setattr(xbmc, "executebuiltin", lambda b, *a: issued.append((b, monitor.now)), raising=False)
     target = playback.Target(context.App(), {"media": "episode", "tmdb_id": 50, "season": 1, "episode": 2})
-    playback.refresh_when_back(monitor, target, clock=monitor.clock)
+    following.refresh_when_back(monitor, target, clock=monitor.clock)
     assert [b for b, _ in issued] == ["Container.Refresh"]
     assert issued[0][1] < 1001.5                               # straight after the notice, not after 3s
     assert "Kodi saved its state +1.2s from the end, list settled" in logged[0]
@@ -740,7 +740,7 @@ def test_reload_waits_for_the_list_to_settle_after_the_notice(premiumize, monkey
         return False
     monitor.waitForAbort = wait
     monkeypatch.setattr(xbmc, "executebuiltin", lambda b, *a: issued.append((b, monitor.now)), raising=False)
-    playback.refresh_when_back(monitor, None, clock=monitor.clock)
+    following.refresh_when_back(monitor, None, clock=monitor.clock)
     assert len(issued) == 1 and 1001.5 <= issued[0][1] < 1002   # not at the notice: once the list settled
     assert "list settled" in logged[0]
 
@@ -751,7 +751,7 @@ def test_reload_goes_ahead_without_a_notice(premiumize, monkeypatch):
                           content="movies")
     monitor = Clocked()
     target = playback.Target(context.App(), {"media": "movie", "tmdb_id": 7})
-    playback.refresh_when_back(monitor, target, clock=monitor.clock)
+    following.refresh_when_back(monitor, target, clock=monitor.clock)
     assert Directory.builtins == ["Container.Refresh"]
     assert "no notice from Kodi after 3s" in logged[0]
     assert logged[-1] == "After the reload (movies, List view), movie:7 shows: played 1 times, part-watched"
@@ -768,7 +768,7 @@ def test_a_list_without_its_content_type_is_reloaded_once_more(premiumize, monke
             back_at_list.state["labels"]["Container.Content"] = "episodes"
     monkeypatch.setattr(xbmc, "executebuiltin", refresh, raising=False)
     target = playback.Target(context.App(), {"media": "episode", "tmdb_id": 50, "season": 1, "episode": 2})
-    playback.refresh_when_back(monitor, target, clock=monitor.clock)
+    following.refresh_when_back(monitor, target, clock=monitor.clock)
     assert Directory.builtins == ["Container.Refresh", "Container.Refresh"]
     assert any("has no content type" in m for m in logged)
     assert "(episodes, List view)" in logged[-1]
@@ -777,7 +777,7 @@ def test_a_list_without_its_content_type_is_reloaded_once_more(premiumize, monke
 def test_no_reload_outside_spongetv(premiumize, monkeypatch):
     back_at_list(monkeypatch, "videodb://tvshows/titles/")
     monitor = Clocked(notice_at=1000.5)
-    playback.refresh_when_back(monitor, None, clock=monitor.clock)
+    following.refresh_when_back(monitor, None, clock=monitor.clock)
     assert Directory.builtins == []
 
 
@@ -786,5 +786,5 @@ def test_a_different_selected_item_is_said_so(premiumize, monkeypatch):
                           "plugin://plugin.video.spongetv/?action=play&media=episode&tmdb_id=50&season=1&episode=3")
     monitor = Clocked(notice_at=1000.5)
     target = playback.Target(context.App(), {"media": "episode", "tmdb_id": 50, "season": 1, "episode": 2})
-    playback.refresh_when_back(monitor, target, clock=monitor.clock)
+    following.refresh_when_back(monitor, target, clock=monitor.clock)
     assert logged[-1] == "After the reload (episodes, List view), the selected item isn't episode:50:1:2"

@@ -9,7 +9,7 @@ Descending Knights, and watching Descending Knights filed nothing."""
 
 import pytest
 
-from resources.lib import actions, playback, trakt_episode
+from resources.lib import actions, following, playback, trakt_episode
 from resources.lib.trakt import TraktError
 
 SHOW, SEASON = 60603, 14
@@ -76,7 +76,7 @@ def follower_for(trakt, details):
     target.media, target.tmdb_id = "episode", SHOW
     target.season, target.episode = details["season_number"], details["episode_number"]
     target.episode_details = details
-    follower = playback.Follower.__new__(playback.Follower)
+    follower = following.Follower.__new__(following.Follower)
     follower.app, follower.target = App(trakt), target
     return follower
 

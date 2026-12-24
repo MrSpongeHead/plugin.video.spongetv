@@ -5,7 +5,7 @@
 import pytest
 
 from conftest import FakeAddon, FakeDialog
-from resources.lib import context, playback, smartplay
+from resources.lib import context, following, playback, smartplay
 from test_menus import PAST, FUTURE
 from test_playback import premiumize  # noqa: F401  (fixture)
 from test_sources import with_test_provider, tmdb  # noqa: F401  (fixtures)
@@ -185,7 +185,7 @@ def test_episodes_play_on_until_you_say_stop(show, monkeypatch):
         follows.append(self.target.key)
         self.ended = True
         return 100
-    monkeypatch.setattr(playback.Follower, "follow", fake_follow)
+    monkeypatch.setattr(following.Follower, "follow", fake_follow)
 
     def fake_prepare(prepared, should_stop):
         prepared.link = f"https://dl/{prepared.target.key}"
@@ -205,7 +205,7 @@ def test_episodes_play_on_until_you_say_stop(show, monkeypatch):
     FakeAddon.settings["play.still_watching"] = 2
     FakeDialog.script = [False]                         # "Still watching?" -> Stop
     app = context.App()
-    playback.follow_episodes(app, target(app, 1, 1), "plugin://x", 0)
+    following.follow_episodes(app, target(app, 1, 1), "plugin://x", 0)
     assert follows == ["episode:50:1:1", "episode:50:1:2"]
     assert played == ["https://dl/episode:50:1:2"]
     assert any(kind == "yesno" for kind, _ in FakeDialog.shown)
@@ -252,7 +252,7 @@ def nothing_ready(show, monkeypatch):
     def fake_follow(self, monitor=None):
         self.ended = True
         return 100
-    monkeypatch.setattr(playback.Follower, "follow", fake_follow)
+    monkeypatch.setattr(following.Follower, "follow", fake_follow)
     monkeypatch.setattr(smartplay.SmartPlay, "finish",
                         lambda self, ended: None if self.target.episode == 2 else _prepared(self.target))
     monkeypatch.setattr(smartplay, "wait_for", lambda prepared, monitor: None)
@@ -279,7 +279,7 @@ def test_search_again_from_smart_play_searches_again(nothing_ready):
     answers = [(playback.windows.SEARCH_AGAIN, None), ({"provider": "p"}, "https://dl/second-search")]
     monkeypatch.setattr(playback, "pick_and_resolve", lambda app, target, found: answers.pop(0))
     app = context.App()
-    playback.follow_episodes(app, target(app, 1, 1), "plugin://x", 0)
+    following.follow_episodes(app, target(app, 1, 1), "plugin://x", 0)
     assert searches == [(2, False), (2, True)]               # the second search is a fresh one
     assert played == ["https://dl/second-search"]
 
@@ -293,7 +293,7 @@ def test_a_premiumize_problem_in_smart_play_says_so(nothing_ready):
         raise PremiumizeError("bad_key")
     monkeypatch.setattr(playback, "pick_and_resolve", refused)
     app = context.App()
-    playback.follow_episodes(app, target(app, 1, 1), "plugin://x", 0)
+    following.follow_episodes(app, target(app, 1, 1), "plugin://x", 0)
     assert played == []
     assert ("ok", "Premiumize didn't accept SpongeTV's sign-in or API key. Sign in again in Tools, Accounts and "
                   "API keys.") in FakeDialog.shown
@@ -303,5 +303,5 @@ def test_cancelling_smart_play_source_select_stops_quietly(nothing_ready):
     played, searches, monkeypatch = nothing_ready
     monkeypatch.setattr(playback, "pick_and_resolve", lambda app, target, found: (None, None))
     app = context.App()
-    playback.follow_episodes(app, target(app, 1, 1), "plugin://x", 0)
+    following.follow_episodes(app, target(app, 1, 1), "plugin://x", 0)
     assert played == [] and searches == [(2, False)] and FakeDialog.shown == []
